@@ -217,6 +217,11 @@ h2 { margin: 0; font-size: 1.8rem; letter-spacing: 0.04em; color: var(--gold); t
 /* ---------- title ---------- */
 .menu { flex-direction: row; align-items: flex-start; }
 .menu-col { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: stretch; gap: 0.55rem; width: var(--col); }
+/* QR code of the site, top-right over the scene's sky: scan it to play on another phone. */
+.qr { position: absolute; z-index: 1; top: max(var(--gap), var(--sat)); right: max(var(--gap), env(safe-area-inset-right)); margin: 0; padding: 0.3rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
+.qr span, .qr svg { display: block; }
+.qr svg { width: clamp(64px, 16vh, 120px); height: auto; background: #fff; image-rendering: pixelated; }
+.qr figcaption { font-size: 0.8rem; line-height: 1; color: var(--sage-l); }
 /* The logo sign hangs from the ceiling on two chains and sways a little (the screen's one bold element). */
 .sign {
   --drop: calc(max(var(--gap), var(--sat)) + 1.5rem);

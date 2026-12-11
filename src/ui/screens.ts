@@ -6,6 +6,7 @@ import { getSettings, levelSave, onSettings, resetProgress, setSettings, type Se
 import type { BgManifest } from '../game/background';
 import { checkpoints } from '../sim/sim';
 import type { HazardKind, LevelDef, SimEvent, Theme } from '../types';
+import qrcode from 'qrcode-generator';
 import { deathCard, menuLine } from './jokes';
 import { canFullscreen, FS_HINT, fullscreen, isStandalone } from './shell';
 
@@ -256,8 +257,19 @@ export function menu(next: LevelDef, a: { jogar(): void; fases(): void; ajustes(
       <div class="trail"><span class="pips">${pips}</span>${coinsTag()}<span class="sr">${done} de ${CARDS.length} fases concluídas</span></div>
       ${hint}
     </div>
-    <div class="stage"><div class="cast fig overlap">${cast}</div></div>`, { ...a, ...modeActs });
+    <div class="stage"><div class="cast fig overlap">${cast}</div></div>
+    ${siteQr()}`, { ...a, ...modeActs });
   fitFigures(layer.querySelector('.stage')!, '.cast', 0.15);
+}
+
+/** QR code (inline SVG) of this page without its query (?level=…), to open the game on another phone. */
+function siteQr(): string {
+  const url = location.origin + location.pathname;
+  const qr = qrcode(0, 'M');
+  qr.addData(url);
+  qr.make();
+  const svg = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  return `<figure class="qr panel"><span role="img" aria-label="QR code: ${esc(url)}">${svg}</span><figcaption>Jogue no celular</figcaption></figure>`;
 }
 
 const header = (title: string, right = '') =>
