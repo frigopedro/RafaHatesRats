@@ -175,7 +175,7 @@ function nextLevel(): LevelDef {
 function simEvent(e: SimEvent) {
   safe(() => audio.onSimEvent(e));
   ui.hud.event(e);
-  if (e.type === 'win') win(control!);
+  if (e.type === 'win') win(control!, def!.boss === 'fabinho' ? 2800 : undefined); // gym: time for Fabinho's tackle (bosses.ts afterWin)
 }
 
 function gameOver(death: Extract<SimEvent, { type: 'death' }>, progress: number) {

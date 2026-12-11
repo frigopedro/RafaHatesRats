@@ -6,7 +6,7 @@
 // one runner: the flower girl and ring bearer (hop), rice thrown from the pews (hop), the photographer (big jump).
 // Hazards sit on the march's accents: bars start every 4 beats from 8, the long c5 lands on bar + 1.
 import type { HazardEvent, LevelDef } from '../types';
-import { coinArc, coinLine, hint, hz, item, rep } from './dsl';
+import { coinArc, coinLine, hint, hz, item, rep, say } from './dsl';
 
 const HOP = 0, BIG = 0.5; // hold lengths for coin arcs
 const HIGH = 2.5; // just above crutch-Rafa's hair (≈ 2.3 blocks), so they read as "stay down"
@@ -51,7 +51,8 @@ export const level2: LevelDef = {
     hint(3, 'ATRASADA!'),
     ...coinLine(5, 0.5, 5, 0.3),
 
-    // Warm-up (8–40): one small thing at a time, on the march's accents.
+    // Warm-up (8–40): one small thing at a time, on the march's accents. Giovanni, a block behind, chats the whole way.
+    say(10, 'companion', 'RAFA, DÁ UM SORRISO!'),
     hz(13, 'kneeler'), ...coinArc(12.65, HOP, 3, 132),
     hz(17, 'flowerBasket'),
     hz(21, 'hymnBooks'), ...coinArc(20.65, HOP, 3, 132),
@@ -69,6 +70,7 @@ export const level2: LevelDef = {
     hz(49, 'candleStand'), ...coinArc(48.5, BIG, 5),
     item(51, 'whey'),
     hz(52.5, 'flowerStand'), ...coinArc(52, BIG, 5),
+    say(46, 'companion', 'VAMOS MAIS RÁPIDO, RAFA, PRECISO BEBER MEUS DRINKS!'),
     hint(55, 'NÃO PULE!'),
     lantern(57), lantern(58), ...coinLine(56.5, 0.5, 4, 0.3),
     books(60.5),
@@ -96,6 +98,7 @@ export const level2: LevelDef = {
     hz(108.5, 'candleStand'), ...coinArc(108, BIG, 5),
 
     // "A noiva tá chegando!" (112–116): bells, a sign, a Whey for the dash. Nathalia appears behind (cosmetic).
+    say(109, 'companion', 'MDS, A ESCADA TÁ CHEGANDO!'),
     hint(113, 'A NOIVA TÁ CHEGANDO!'),
     item(114.5, 'whey'), ...coinLine(115, 0.5, 4, 0.3),
 
@@ -108,6 +111,7 @@ export const level2: LevelDef = {
 
     // Dash 2 (132–148): + rice thrown from the pews (lands as a pile).
     rice(134), girl(136.25),
+    say(140, 'companion', 'A IGREJA VAI FECHAR E AINDA ESTAREMOS AQUI!'),
     dove(138.75),
     rice(141), hz(143.25, 'candleStand'),
     rice(145.5),

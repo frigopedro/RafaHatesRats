@@ -3,7 +3,7 @@
 // at least 2 beats between things to do (1.5 in the fight), "stay down" moments alone and signposted, one Fabinho
 // attack type per phase with long taunt breaks, three Whey shields.
 import type { HazardEvent, LevelDef } from '../types';
-import { attack, bossEnter, bossExit, bossMove, coinArc, coinLine, hint, hz, item, rep } from './dsl';
+import { attack, bossEnter, bossExit, bossMove, coinArc, coinLine, hint, hz, item, rep, say } from './dsl';
 
 const HOP = 0, BIG = 0.5; // hold lengths for coin arcs
 const HIGH = 2.3; // high hazards hang above standing Rafa's head (≈ 2.1 blocks), so they read as "stay down"
@@ -81,8 +81,10 @@ export const level1: LevelDef = {
 
     // Fabinho enters (80–88): overtakes her, then stops to taunt her for a few beats. Whey for the fight.
     bossEnter(80),
+    say(80.5, 'boss', '40 MINUTOS DE ESTEIRA NÃO VALE!'),
     item(82.5, 'whey'),
     bossMove(84, 'taunt'),
+    say(84.5, 'boss', 'VAI TER QUE CORRER MUITO PRA ME ALCANÇAR!'),
     ...coinLine(85, 0.5, 4, 0.3),
 
     // Boss 1 (88–104): weight plates. Low ones: any jump. Then two high ones behind "NÃO PULE!": stay down.
@@ -92,8 +94,10 @@ export const level1: LevelDef = {
 
     // Boss 2 (104–120): a taunt break, then he leaps and lands shockwaves along the floor (any jump).
     bossMove(104, 'taunt'),
+    say(104.5, 'boss', 'PODE DESISTIR, RAFA!'),
     ...wave(111), ...wave(114), ...wave(117),
     bossMove(117.5, 'taunt2'),
+    say(117.5, 'boss', 'EU VOU GANHARRRR!'),
 
     // Boss 3 (120–136): Whey, then medicine balls bowled along the floor, low bounces (any jump).
     item(121, 'whey'),
@@ -104,5 +108,7 @@ export const level1: LevelDef = {
     ...smashRow(137, 4),
     bossExit(138),
     ...coinLine(141, 0.5, 6, 0.3),
+    // After the win (fx beat): he sprints back and slide-tackles her knee (bosses.ts fabinho.afterWin) → level 2's crutches.
+    say(144.8, 'boss', 'SE EU NÃO GANHO, NINGUÉM GANHA!', 3.5),
   ],
 };

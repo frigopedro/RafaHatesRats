@@ -9,7 +9,7 @@
 // The 1.4-wide `table` isn't used: at ±60 ms even a full big jump can't clear it (needs a 1.3 hitbox).
 import { ARANHA_AHEAD as A } from '../config';
 import type { HazardEvent, LevelDef } from '../types';
-import { attack, bossEnter, bossExit, bossMove, coinArc, coinLine, hint, hz, item, rep } from './dsl';
+import { attack, bossEnter, bossExit, bossMove, coinArc, coinLine, hint, hz, item, rep, say } from './dsl';
 
 const HOP = 0, BIG = 0.5; // hold lengths for coin arcs
 const HIGH = 2.2; // balloons float just above her head in the chair (she's ~1.9 blocks tall with it)
@@ -111,10 +111,12 @@ export const level3: LevelDef = {
     // Boss enter (111.25–116): the train bursts in from the right and slams to a stop on the boom at 112; he squats
     // on the roof through the honks. Whey for the fight.
     bossEnter(111.25),
+    say(112.5, 'boss', 'O MURILO JÁ SENTIU MINHA CLOACA, AGORA É SUA VEZ!', 4),
     item(114, 'whey'), ...coinLine(114.5, 0.5, 3, 0.3),
 
     // Boss 1 (116–140): the squat taunt, then web blobs only (hop), with a few known party pieces.
     bossMove(116, 'taunt'),
+    say(118, 'captive', 'SOCORRO, RAFA!'),
     ...blob(123),
     ...blob(125.5),
     gift(128),
@@ -125,6 +127,7 @@ export const level3: LevelDef = {
 
     // Boss 2 (140–164): taunt, then he adds web lines at head height (stay down), between blobs.
     bossMove(140, 'taunt'),
+    say(140.5, 'boss', 'VAMOS VER SE VOCÊ SABE DANÇAR NESSA CADEIRA!'),
     ...line(146),
     ...blob(148.5),
     ...blob(150.5),
@@ -146,6 +149,7 @@ export const level3: LevelDef = {
     // the train rolls off, then a last smash run onto the middle of the dance floor.
     item(188.5, 'gelol'),
     bossExit(190),
+    say(191.3, 'captive', 'LIVRE! VALEU, RAFA!', 2.5),
     ...coinLine(191, 0.5, 4, 0.3),
     ...smashRow(194, 12),
     ...coinLine(201, 0.5, 12, 0.3),

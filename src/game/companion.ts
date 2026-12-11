@@ -96,8 +96,9 @@ export class Companion {
     this.img = scene.add.image(0, 0, sh.atlas, sh.run[0]).setDepth(19); // just behind Rafa
   }
 
-  /** `beat` = render beat, `fxBeat` keeps running after a crash or win; `rx` = Rafa's feet x. */
-  draw(s: SimState, beat: number, fxBeat: number, rx: number, started: boolean): void {
+  /** `beat` = render beat, `fxBeat` keeps running after a crash or win; `rx` = Rafa's feet x. Returns the point just
+   *  above his head (speech bubbles). */
+  draw(s: SimState, beat: number, fxBeat: number, rx: number, started: boolean): { x: number; y: number } {
     const y = this.trail.at(beat, DELAY);
     let frame = loop(this.sh.run, beat), ahead = -BEHIND, lift = y, rot = 0, sy = 1;
     if (y > 0.02) (frame = this.sh.run[1]), (rot = -0.08), (sy = 0.94); // a run frame with a small tuck
@@ -115,6 +116,7 @@ export class Companion {
     }
     if (this.img.frame.name !== frame) this.img.setFrame(frame);
     this.img.setPosition(Math.round(rx + ahead * B), Math.round(-lift * B)).setRotation(rot).setScale(1, sy);
+    return { x: this.img.x, y: this.img.getBounds().top };
   }
 }
 

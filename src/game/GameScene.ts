@@ -9,12 +9,13 @@ import { compileLevel, createState, overdriveActive, step } from '../sim/sim';
 import type { TraceInput } from '../sim/solver';
 import type { GameControl, GameHooks, Level, LevelDef, RafaKit, SimEvent, SimState } from '../types';
 import { Background, BG_MANIFEST, themeFiles, type BgManifest } from './background';
-import { BOSS_DEFS, BossActor } from './bosses';
+import { BOSS_DEFS, BossActor, REVENGE_HIT } from './bosses';
 import type { BeatClock } from './clock';
 import { Companion, Couple, Trail } from './companion';
 import { Fx } from './fx';
 import { ART_SCALE, BOSSES, findArt, PROPS, resetArtCache, WorldViews } from './hazardViews';
 import type { Input } from './input';
+import { Speech } from './speech';
 import { createRafaGym, drawRafaGym } from './rafaGym';
 import { createRafaMuleta, drawRafaMuleta } from './rafaMuleta';
 import { createRafa, drawRafa, RAFA_ATLAS, type RafaFx } from './rafaView';
@@ -36,7 +37,7 @@ const MAX_BEHIND = 30; // ticks; further behind than this (hitch, tab switch) we
 const HITSTOP_MS = 90; // Rafa freezes this long on a crash before she tumbles
 const RAFA_H: Record<RafaKit, number> = { standing: 2.1, crutches: 1.9, wheelchair: 1.9 }; // visual height, blocks (effects centre on her)
 
-const KNEE_MS = 1500; // level 1's ending: the victory cheer, then her knee goes
+const KNEE_MS = 1500; // level 1's ending: the victory cheer, then her knee goes (Fabinho's tackle, when there's a boss)
 /** Rafa per LevelDef.rafa: her atlas and view, all with drawRafa's call shape (`started` = the run has begun;
  *  `ending` = the post-win story beat, for views that have one). */
 interface RafaView {
@@ -78,6 +79,7 @@ export class GameScene extends Phaser.Scene implements GameControl {
   private bossHit = false;
   private lastSkid = -1e9;
   private effects!: Fx;
+  private speech!: Speech;
   private view = { w: 1, h: 1 }; // visible logical px
   private readonly pos: Pos = { x: 0, y: 0, on: false };
   private readonly rect = { left: 0, top: 0, w: 1, h: 1 };
@@ -147,6 +149,7 @@ export class GameScene extends Phaser.Scene implements GameControl {
     this.rafa = RAFA[d.rafa].create(this);
     this.rafaLayer = this.add.layer(this.children.list.slice(n)).setDepth(20); // in front of the world
     this.effects = new Fx(this);
+    this.speech = new Speech(this, this.L.cues);
     if (this.o.debug) {
       this.dbg = this.add.graphics().setDepth(40);
       Object.assign(window, { rhrScene: this }); // ?debug=1: lets scripts read renderer/display-list stats
@@ -330,7 +333,8 @@ export class GameScene extends Phaser.Scene implements GameControl {
     else this.drawGreyGround(left, right);
 
     const rx = left + Math.round(VIEW.playerX * w);
-    const pose = this.boss?.draw(beat, rx, fxBeat) ?? null;
+    const winBeat = s.won ? s.tick / TPB : undefined;
+    const pose = this.boss?.draw(beat, rx, fxBeat, winBeat) ?? null;
     if (pose?.skid && this.phase === 'run') {
       for (; this.lastSkid + 0.25 <= beat; this.lastSkid = Math.max(this.lastSkid + 0.25, beat - 0.5)) this.effects.land(beat, rx + (pose.ahead - 0.3) * B, 0);
     } else this.lastSkid = beat;
@@ -341,8 +345,10 @@ export class GameScene extends Phaser.Scene implements GameControl {
     const started = this.phase !== 'ready';
     const deadMs = this.deadMs + HITSTOP_MS;
     // Idle (count-in, after the win) follows the fx beat so she keeps breathing while the run stands still.
-    RAFA[d.rafa].draw(this.rafa, s, this.fx, !started || s.won ? fxBeat : beat, rx, -y * B, od, now, deadMs, started, s.won && now - this.endMs > KNEE_MS);
-    this.companion?.draw(s, beat, fxBeat, rx, started);
+    const knees = winBeat !== undefined && (this.boss?.revenge ? fxBeat - winBeat > REVENGE_HIT : now - this.endMs > KNEE_MS);
+    RAFA[d.rafa].draw(this.rafa, s, this.fx, !started || s.won ? fxBeat : beat, rx, -y * B, od, now, deadMs, started, knees);
+    const companion = this.companion?.draw(s, beat, fxBeat, rx, started);
+    this.speech.draw(s.dead ? -1e9 : fxBeat, { ...this.boss?.heads, companion }, this.rect); // no lines over a crash (nor the post-win ones)
     this.couple?.draw(s, beat, fxBeat, rx);
     const alive = this.fx.deadTick < 0 && !s.won;
     this.rafaLayer.setAlpha(alive && s.tick < s.invulnUntil && Math.floor(this.renderTick / (TPB / 4)) % 2 ? 0.35 : 1); // blink while invulnerable

@@ -24,7 +24,10 @@ export interface BossPose {
   frame: string; ahead: number; lift: number; flip: boolean; rot?: number; skid?: boolean; hit?: boolean; train?: TrainPose;
   run?: number; // run phase in cycles: gym Fabinho draws his run cycle (fabinhoGym.ts) instead of `frame`
   bar?: boolean; // the frame hangs from a pull-up bar (its origin): chains run from the bar ends up to the ceiling
+  captive?: Captive; // the Aranha's prisoner (Murilo), drawn by BossActor
 }
+/** Murilo: `ahead`/`lift` of his feet; webbed up and hanging from a strand until `free`. */
+export interface Captive { ahead: number; lift: number; free: boolean }
 /** The train's body pivot `ahead` blocks of Rafa; `crash` = beats since it slammed to a stop (debris), if it did. */
 export interface TrainPose { ahead: number; crash?: number }
 export interface BossDef {
@@ -35,7 +38,11 @@ export interface BossDef {
   cheer?: [atlas: string, dx: number][]; // sheet characters (art/<atlas>, g_pose_*) cheering dx blocks from the finish line
   attacks: Record<string, HazardKind>; // bossAttack name → the hazard kind it releases
   pose(m: BossMove, beat: number): BossPose | null; // null = off stage
+  afterWin?(t: number): BossPose | null; // `t` beats after the win: replaces pose() from then on
 }
+
+/** Beats after the win when gym Fabinho's slide tackle takes out her knee (GameScene shows her knees then). */
+export const REVENGE_HIT = 2;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
@@ -89,7 +96,7 @@ export const fabinho: BossDef = {
         }
         if (t < r + 0.5) return { frame: animFrame(A.land, t - r), ahead: D, lift: 0, flip: true, skid: true };
         break;
-      case 'exit': { // stops, she reaches him, he's bowled over and left behind face-down, then sulks
+      case 'exit': { // stops, she reaches him, he's bowled over and left behind face-down, then sulks (then afterWin)
         const hitT = (D - 0.5) / 4;
         if (t < hitT) return { frame: animFrame(A.idle, t), ahead: D - 4 * t, lift: 0, flip: true };
         const u = t - hitT, k = Math.min(1, u / 0.6);
@@ -100,6 +107,16 @@ export const fabinho: BossDef = {
       }
     }
     return run(beat);
+  },
+  afterWin(t) { // the sore loser: sprints back in from behind, slide-tackles her knee, then laughs at her
+    const SLIDE = 0.35;
+    if (t < 0.5) return null;
+    if (t < REVENGE_HIT) return { ...run(t, 2), ahead: lerp(-12, -1.3, (t - 0.5) / (REVENGE_HIT - 0.5)) };
+    if (t < REVENGE_HIT + SLIDE) {
+      const k = (t - REVENGE_HIT) / SLIDE;
+      return { frame: last(A.leap), ahead: lerp(-1.3, 1.2, easeOut(k)), lift: 0, flip: false, rot: 0.35, skid: true, hit: k < 0.4 };
+    }
+    return { frame: animFrame(A.taunt_laugh, t - REVENGE_HIT - SLIDE), ahead: 1.2, lift: 0, flip: true };
   },
 };
 
@@ -114,6 +131,8 @@ const LADDER = TRAIN - 3; // the ladder up the back of the box
 const SPEAKER = { x: -66 * PX, y: 46 * PX }; // the rear speaker cone: his defeat ends head-first in it
 const ENTER = 0.75; // beats from bossEnter to the train slamming to a stop (chart it so that lands on the boom)
 const BACK = 100 * PX + 0.45; // train pivot ahead of Rafa when she touches the back of the train (−100 px)
+const EXIT_HIT = (TRAIN - BACK) / 4; // beats from bossExit to her ramming the braked train
+const CAP_DX = 2.3, CAP_LIFT = ROOF + 1.3; // Murilo's feet: over the cab, clear of the Aranha's speech bubble
 
 const onRoof = (frame: string, dx = 0): BossPose => ({ frame, ahead: SPOT + dx, lift: ROOF, flip: false, train: { ahead: TRAIN } });
 const dance = (beat: number) => onRoof(`aranha_step_${Math.floor(beat) & 3}`); // the funk two-step, a step per beat
@@ -123,51 +142,63 @@ export const aranha: BossDef = {
   atlas: ARANHA, png: 'art/aranha.png', json: 'art/aranha.json', scale: ARANHA_SCALE, ahead: ARANHA_AHEAD, train: true,
   cheer: [['giovanni', -2.4], ['nathalia', 2.3], ['murilo', 3.9]], // the win: the couple and Giovanni around her on the floor
   attacks: { web: 'webBlob', line: 'webLine', dive: 'spiderDive' },
-  pose({ name, t, release: r }, beat) {
-    switch (name) {
-      case 'enter': { // bursts in from the right and slams to a stop; he rides it crouched, then taunts through the honks
-        if (t < ENTER) {
-          const ahead = TRAIN + 12 * (1 - t / ENTER) ** 2;
-          return { frame: 'aranha_pose1_b', ahead: ahead - (TRAIN - SPOT), lift: ROOF, flip: false, skid: t > 0.3, train: { ahead } };
-        }
-        return { ...squat(beat), hit: t < ENTER + 0.15, train: { ahead: TRAIN, crash: t - ENTER } };
-      }
-      case 'taunt':
-        if (t < 3.5) return squat(beat);
-        break;
-      case 'web': // blob: arm cocked back, flung on the release
-        if (t < r) return onRoof('aranha_web_0');
-        if (t < r + 0.5) return onRoof('aranha_web_1');
-        break;
-      case 'line': // line: arm out, aimed straight at her, until the strand leaves his hand
-        if (t < r + 0.5) return onRoof('aranha_web_1');
-        break;
-      case 'dive': // wound up from pose 2, takes off, IS the spiderDive while it's out, then climbs back up the ladder
-        if (t < r - 0.3) return onRoof(frac(beat) < 0.35 ? 'aranha_pose2_b' : 'aranha_pose2');
-        if (t < r) return { ...onRoof('aranha_flip_0', -1.5 * (t - r + 0.3)), lift: ROOF + 2 * (t - r + 0.3) };
-        if (t < r + 1.6) return onRoof('');
-        if (t < r + 2.4) return { ...onRoof('aranha_flip_2', LADDER - SPOT), lift: ROOF * Math.min(1, (t - r - 1.6) / 0.6) };
-        if (t < r + 2.9) return onRoof(`aranha_step_${Math.floor(t * 4) & 3}`, (LADDER - SPOT) * (1 - (t - r - 2.4) / 0.5));
-        break;
-      case 'exit': { // the train brakes, she rams it: he's tangled in his own web, lands head-first in the speaker,
-        const hitT = (TRAIN - BACK) / 4; // and the train rolls off with him in it
-        const stopped = TRAIN - 4 * Math.min(t, hitT);
-        if (t < hitT) return { ...squat(beat), ahead: stopped - (TRAIN - SPOT), train: { ahead: stopped } };
-        const u = t - hitT, ahead = stopped + 5 * u + 6 * u * u;
-        if (ahead > 40) return null;
-        if (u < 0.7) {
-          const k = u / 0.7;
-          return {
-            frame: 'aranha_defeat_0', ahead: ahead + lerp(SPOT - TRAIN, SPEAKER.x, k), lift: lerp(ROOF, SPEAKER.y, k) + 6 * k * (1 - k),
-            flip: false, rot: 7 * k, hit: u < 0.15, train: { ahead },
-          };
-        }
-        return { frame: 'aranha_defeat_1', ahead: ahead + SPEAKER.x, lift: SPEAKER.y, flip: false, train: { ahead } };
-      }
-    }
-    return dance(beat);
+  pose(m, beat) { // Murilo hangs webbed up over the cab; her ram at the exit snaps his strand and he drops free
+    const p = ride(m, beat);
+    if (m.name !== 'exit') return p && { ...p, captive: p.train && { ahead: p.train.ahead + CAP_DX + 0.12 * Math.sin((Math.PI * beat) / 2), lift: CAP_LIFT, free: false } };
+    const u = m.t - EXIT_HIT;
+    if (u < 0) return p && { ...p, captive: p.train && { ahead: p.train.ahead + CAP_DX, lift: CAP_LIFT, free: false } };
+    const ahead = BACK + CAP_DX - 4 * u; // world-fixed once he's let go
+    if (ahead < -16) return p;
+    const captive = { ahead, lift: CAP_LIFT * Math.max(0, 1 - (u / 0.45) ** 2), free: true };
+    return { ...(p ?? { frame: '', ahead: 0, lift: 0, flip: false }), captive };
   },
 };
+
+/** The Aranha and his train, without Murilo. */
+function ride({ name, t, release: r }: BossMove, beat: number): BossPose | null {
+  switch (name) {
+    case 'enter': { // bursts in from the right and slams to a stop; he rides it crouched, then taunts through the honks
+      if (t < ENTER) {
+        const ahead = TRAIN + 12 * (1 - t / ENTER) ** 2;
+        return { frame: 'aranha_pose1_b', ahead: ahead - (TRAIN - SPOT), lift: ROOF, flip: false, skid: t > 0.3, train: { ahead } };
+      }
+      return { ...squat(beat), hit: t < ENTER + 0.15, train: { ahead: TRAIN, crash: t - ENTER } };
+    }
+    case 'taunt':
+      if (t < 3.5) return squat(beat);
+      break;
+    case 'web': // blob: arm cocked back, flung on the release
+      if (t < r) return onRoof('aranha_web_0');
+      if (t < r + 0.5) return onRoof('aranha_web_1');
+      break;
+    case 'line': // line: arm out, aimed straight at her, until the strand leaves his hand
+      if (t < r + 0.5) return onRoof('aranha_web_1');
+      break;
+    case 'dive': // wound up from pose 2, takes off, IS the spiderDive while it's out, then climbs back up the ladder
+      if (t < r - 0.3) return onRoof(frac(beat) < 0.35 ? 'aranha_pose2_b' : 'aranha_pose2');
+      if (t < r) return { ...onRoof('aranha_flip_0', -1.5 * (t - r + 0.3)), lift: ROOF + 2 * (t - r + 0.3) };
+      if (t < r + 1.6) return onRoof('');
+      if (t < r + 2.4) return { ...onRoof('aranha_flip_2', LADDER - SPOT), lift: ROOF * Math.min(1, (t - r - 1.6) / 0.6) };
+      if (t < r + 2.9) return onRoof(`aranha_step_${Math.floor(t * 4) & 3}`, (LADDER - SPOT) * (1 - (t - r - 2.4) / 0.5));
+      break;
+    case 'exit': { // the train brakes, she rams it: he's tangled in his own web, lands head-first in the speaker,
+      const hitT = EXIT_HIT; // and the train rolls off with him in it
+      const stopped = TRAIN - 4 * Math.min(t, hitT);
+      if (t < hitT) return { ...squat(beat), ahead: stopped - (TRAIN - SPOT), train: { ahead: stopped } };
+      const u = t - hitT, ahead = stopped + 5 * u + 6 * u * u;
+      if (ahead > 40) return null;
+      if (u < 0.7) {
+        const k = u / 0.7;
+        return {
+          frame: 'aranha_defeat_0', ahead: ahead + lerp(SPOT - TRAIN, SPEAKER.x, k), lift: lerp(ROOF, SPEAKER.y, k) + 6 * k * (1 - k),
+          flip: false, rot: 7 * k, hit: u < 0.15, train: { ahead },
+        };
+      }
+      return { frame: 'aranha_defeat_1', ahead: ahead + SPEAKER.x, lift: SPEAKER.y, flip: false, train: { ahead } };
+    }
+  }
+  return dance(beat);
+}
 
 export const BOSS_DEFS: Record<BossId, BossDef> = { fabinho, aranha };
 
@@ -223,6 +254,12 @@ export class BossActor {
   private readonly train: Train | null;
   private readonly cheer: { atlas: string; x: number; flip: boolean; img: Phaser.GameObjects.Image | null }[];
   readonly ahead: number;
+  /** The boss has a post-win move (gym Fabinho's tackle: her knees go at REVENGE_HIT). */
+  get revenge(): boolean { return !!this.def.afterWin; }
+  /** Just above the boss's and the captive's heads after draw(), for speech bubbles (speech.ts); missing = off stage. */
+  readonly heads: { boss?: { x: number; y: number }; captive?: { x: number; y: number } } = {};
+  private captive: Phaser.GameObjects.Image | null = null; // Murilo (art/murilo, loaded with the cheer), once it's there
+  private readonly web: Phaser.GameObjects.Graphics;
 
   private readonly scene: Phaser.Scene;
 
@@ -248,6 +285,7 @@ export class BossActor {
     this.legs?.root.setDepth(8).setVisible(false);
     this.idle = this.legs ? idleWindows(this.cues, L.def.sections.find((s) => s.name === 'finale')?.beat) : [];
     this.chains = scene.add.graphics().setDepth(7.9);
+    this.web = scene.add.graphics().setDepth(8.1);
     this.train = def.train ? new Train(scene, BOSSES, bpb) : null; // the train stays in the bosses atlas
     // Optional sheets: loaded after preload; a missing atlas leaves that person out.
     const endX = L.def.lengthBeats * bpb * B;
@@ -259,16 +297,15 @@ export class BossActor {
   }
 
   /** Poses the boss for render beat `beat` with Rafa's feet at world x `rx`; `fxBeat` keeps running after the win
-   *  (the cheering). Returns the pose (null = off stage). */
-  draw(beat: number, rx: number, fxBeat = beat): BossPose | null {
+   *  (the cheering); `winBeat` = the beat she won on, if she has (the boss's afterWin). Returns the pose (null = off stage). */
+  draw(beat: number, rx: number, fxBeat = beat, winBeat?: number): BossPose | null {
     this.cheer.forEach((c, i) => { // facing her (sheets face right), alternating arms-up and laughing, bouncing on the beat
       if (!c.img && this.scene.textures.get(c.atlas).has('g_pose_laugh')) c.img = this.scene.add.image(c.x, 0, c.atlas, 'g_pose_armsup').setDepth(7).setFlipX(c.flip);
       c.img?.setFrame((Math.floor(fxBeat) + i) & 1 ? 'g_pose_laugh' : 'g_pose_armsup').setY(-Math.abs(Math.sin(Math.PI * fxBeat)) * 0.25 * B);
     });
-    let c: BossCue | undefined;
-    for (const q of this.cues) if (q.beat <= beat) c = q;
-    const idle = this.idle.find((w) => beat >= w.from && beat < w.to);
-    const p = c ? this.def.pose(Object.assign(this.m, { name: c.name, t: beat - c.beat, release: c.release, idle }), beat) : null;
+    const p = winBeat !== undefined && this.def.afterWin ? this.def.afterWin(fxBeat - winBeat) : this.pose(beat);
+    this.drawCaptive(p?.captive, rx);
+    this.heads.boss = undefined;
     this.train?.draw(p?.train, beat, rx);
     this.chains.clear();
     if (p?.bar) {
@@ -278,10 +315,44 @@ export class BossActor {
     const legs = !!(this.legs && p?.frame && p.run !== undefined);
     this.legs?.root.setVisible(legs);
     this.img.setVisible(!!p?.frame && !legs);
-    if (legs) drawFabinhoGymRun(this.legs!, p!.run!, Math.round(rx + p!.ahead * B), Math.round(-p!.lift * B), p!.flip);
+    if (legs) {
+      const x = Math.round(rx + p!.ahead * B), y = Math.round(-p!.lift * B);
+      drawFabinhoGymRun(this.legs!, p!.run!, x, y, p!.flip);
+      this.heads.boss = { x, y: y - 2.5 * B };
+    }
     if (!p?.frame || legs) return p;
     if (this.img.frame.name !== p.frame) this.img.setFrame(p.frame);
     this.img.setFlipX(p.flip).setRotation(p.rot ?? 0).setPosition(Math.round(rx + p.ahead * B), Math.round(-p.lift * B));
+    const r = this.img.getBounds();
+    this.heads.boss = { x: this.img.x, y: r.top };
     return p;
+  }
+
+  /** Murilo: webbed up on a strand from far above the view, or dropped free (arms up). */
+  private drawCaptive(c: Captive | undefined, rx: number): void {
+    const tex = this.scene.textures.get('murilo');
+    if (!this.captive && tex.has('g_pose_think')) this.captive = this.scene.add.image(0, 0, 'murilo', 'g_pose_think').setDepth(8);
+    this.web.clear();
+    this.heads.captive = undefined;
+    this.captive?.setVisible(!!c);
+    if (!c || !this.captive) return;
+    const x = Math.round(rx + c.ahead * B), y = Math.round(-c.lift * B);
+    this.captive.setFrame(c.free ? 'g_pose_armsup' : 'g_pose_think').setPosition(x, y);
+    const top = this.captive.getBounds().top;
+    this.heads.captive = { x, y: top };
+    if (c.free) return;
+    const h = y - top;
+    this.web.lineStyle(5, 0xf2f2f2, 0.95).lineBetween(x, top + 10, x, top - 20 * B); // the strand
+    for (let i = 0; i < 5; i++) { // wraps around him, slanting alternately
+      const wy = top + h * (0.3 + 0.13 * i), tilt = i & 1 ? 18 : -18;
+      this.web.lineBetween(x - 0.5 * B, wy - tilt, x + 0.5 * B, wy + tilt);
+    }
+  }
+
+  private pose(beat: number): BossPose | null {
+    let c: BossCue | undefined;
+    for (const q of this.cues) if (q.beat <= beat) c = q;
+    const idle = this.idle.find((w) => beat >= w.from && beat < w.to);
+    return c ? this.def.pose(Object.assign(this.m, { name: c.name, t: beat - c.beat, release: c.release, idle }), beat) : null;
   }
 }

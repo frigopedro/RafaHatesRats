@@ -2,7 +2,7 @@
 import { BOSS_AHEAD, ITEM_SIZE, PLAYER, TICKS_PER_BEAT as TPB } from '../config';
 import { releaseBeat } from '../sim/behaviors';
 import { jumpCurve } from '../sim/sim';
-import type { ChartEvent, HazardEvent, HazardKind, HazardMotion, ItemEvent, ItemKind, PlatformEvent } from '../types';
+import type { ChartEvent, Speaker, HazardEvent, HazardKind, HazardMotion, ItemEvent, ItemKind, PlatformEvent } from '../types';
 
 export const hz = (beat: number, kind: HazardKind, motion: HazardMotion = { b: 'static' }): HazardEvent =>
   ({ t: 'hazard', beat, kind, ...motion }) as HazardEvent;
@@ -14,6 +14,8 @@ export const platform = (beat: number, len: number, y: number, move?: PlatformEv
   ({ t: 'platform', beat, len, y, ...(move && { move }) });
 
 export const hint = (beat: number, text: string): ChartEvent => ({ t: 'cue', beat, cue: 'hint', text });
+/** Speech bubble: `who` says `text` from `beat` for `beats` beats (the game doesn't stop). */
+export const say = (beat: number, who: Speaker, text: string, beats = 3): ChartEvent => ({ t: 'cue', beat, cue: 'say', who, text, beats });
 export const bossEnter = (beat: number): ChartEvent => ({ t: 'cue', beat, cue: 'bossEnter' });
 export const bossExit = (beat: number): ChartEvent => ({ t: 'cue', beat, cue: 'bossExit' });
 

@@ -57,11 +57,15 @@ export interface PlatformEvent {
   move?: { dx: number; dy: number; period: number; phase?: number }; // offset = (dx, dy) · (1 − cos 2π(beat − phase)/period) / 2
 }
 
+/** Who a `say` cue's bubble hangs over: the level's boss, its companion (Giovanni) or the boss's captive (Murilo). */
+export type Speaker = 'boss' | 'companion' | 'captive';
+
 /** Cosmetic chart cues; the sim only forwards them as SimEvents at their beat. */
 export type CueEvent =
   | { t: 'cue'; beat: number; cue: 'bossEnter' | 'bossExit' }
   | { t: 'cue'; beat: number; cue: 'bossAttack'; attack: string } // telegraph: boss starts the wind-up of `attack`
   | { t: 'cue'; beat: number; cue: 'hint'; text: string } // sign standing in the world at this beat
+  | { t: 'cue'; beat: number; cue: 'say'; who: Speaker; text: string; beats: number } // speech bubble over `who` for `beats`
   | { t: 'cue'; beat: number; cue: 'section'; name: string }; // generated from LevelDef.sections
 
 export type ChartEvent = HazardEvent | ItemEvent | PlatformEvent | CueEvent;
